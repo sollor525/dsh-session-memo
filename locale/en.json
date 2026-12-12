@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session memos",
+    "description": "Collect sessions from any workspace, including remote ones, with your own notes so nothing is lost over a weekend. Click the bookmark button on a session row or use the memo panel in the left sidebar; an optional weekday reminder sends open memos to Feishu through a group webhook or a self-built app."
+  }
+}

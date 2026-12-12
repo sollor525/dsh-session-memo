@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="dshMemoBookmarkFill" x1="18" y1="4" x2="18" y2="30.4" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5B8DFF"/>
+      <stop offset="1" stop-color="#2F5FD9"/>
+    </linearGradient>
+  </defs>
+  <path d="M13.4 4.6h9.2a2.4 2.4 0 0 1 2.4 2.4v22.2a1.3 1.3 0 0 1-2.05 1.02L18 26.1l-4.95 4.12A1.3 1.3 0 0 1 11 29.2V7a2.4 2.4 0 0 1 2.4-2.4Z" fill="url(#dshMemoBookmarkFill)"/>
+  <path d="M14.4 12.6h7.2" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M14.4 17.2h5" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

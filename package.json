@@ -1,0 +1,69 @@
+{
+  "name": "dsh-session-memo",
+  "version": "0.1.0",
+  "description": "会话备忘：把不同工作区（含远程工作区）里的会话记下来并写备注，按设置的工作日时间通过飞书提醒推进。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md"
+  ],
+  "icon": "./icon.svg",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "feishu",
+    "lark",
+    "memo",
+    "reminder"
+  ],
+  "license": "MIT",
+  "author": "sollor525",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sollor525/dsh-session-memo.git"
+  },
+  "homepage": "https://github.com/sollor525/dsh-session-memo#readme",
+  "bugs": {
+    "url": "https://github.com/sollor525/dsh-session-memo/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node test/host.test.mjs && node test/client.test.mjs",
+    "test:host": "node test/host.test.mjs",
+    "test:client": "node test/client.test.mjs"
+  },
+  "devDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

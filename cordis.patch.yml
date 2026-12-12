@@ -1,0 +1,6 @@
+# dsh-session-memo 的挂载层：往插件树里插入这一行。
+# 行 id 是配置命名空间，插件页与日志都用它标识这一行。
+- insert:
+    - id: session-memo
+      name: 'dsh-session-memo'
+      config: {}
