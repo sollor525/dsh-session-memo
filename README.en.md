@@ -15,7 +15,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 Pin a release when you want a fixed version:
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.0"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.1"
 ```
 
 For a `dsh web` deployment, replace `desktop` with that profile name. You can also install it from a local directory through **Plugins** > **Add plugin** in the DSH UI.
@@ -71,26 +71,28 @@ Save, then click "Send a test message" to see the outcome, including the failure
 ## Data and secrets
 
 - Memo data lives in `~/.dsh/memo/state.json` (or under `DSH_HOME` when set) and is safe to back up.
-- Feishu secrets live in the host credential store, never in the memo file and never returned to the browser; the UI only shows whether a value is configured plus the last 4 characters of the webhook URL.
-- When the profile has no credential service, secrets fall back to the data file and the settings page says so.
+- Feishu secrets live in DSH's credential store, never in the memo file and never returned to the page; the UI only shows whether a value is configured plus the last 4 characters of the webhook URL.
+- When the DSH profile has no secret store available, secrets fall back to the data file and the settings page says so.
 
 ## How it works
 
-- Host half (`index.js`): registers `/api/dsh-memo/*` on `webServer`, reads and writes `~/.dsh/memo/state.json`, runs a 30-second timer that decides whether a reminder is due in local time, gives Feishu requests a 15-second timeout, and renames a corrupt data file before starting empty.
-- Browser half (`client.js`): a hand-written lazy-CJS module registering `sidebar.panellist` (icon), `main` (panel), `sidebar.workspaces.session.row.action` (row button), `sidebar.session.row.trailing` (row mark), `contextMenu.icon` plus `contextMenus` (context menu), and `shell.overlay` (result notices).
-- Colors come only from `--dsw-alias-*` theme tokens, so light and dark themes both work; text goes through the host locale service with built-in Chinese and English.
+The plugin has two parts: code that runs inside the DSH process (data, Feishu delivery, timing) and code that runs in the web page (the interface).
+
+- Code that runs in the DSH process (`index.js`): registers the `/api/dsh-memo/*` routes on `webServer`, reads and writes `~/.dsh/memo/state.json`, checks every 30 seconds whether a reminder is due in local time, waits at most 15 seconds for Feishu, and renames a corrupt data file before starting empty.
+- Code that runs in the web page (`client.js`): a plain JavaScript module written in DSH's page-plugin format (`window.__ModuleLoader__.load`) that puts the interface into DSH's reserved locations: `sidebar.panellist` (sidebar icon), `main` (panel in the main area), `sidebar.workspaces.session.row.action` (session row button), `sidebar.session.row.trailing` (session row mark), `contextMenu.icon` plus `contextMenus` (context menu), and `shell.overlay` (notice at the bottom of the page).
+- Colors come only from `--dsw-alias-*` theme tokens, so light and dark themes follow DSH; text goes through DSH's locale service with built-in Chinese and English.
 
 ## Development
 
 ```bash
 pnpm install     # react / react-dom are only needed by the tests
-pnpm test        # host functional checks, then browser render checks
+pnpm test        # checks for the DSH-process part first, then for the page part
 ```
 
-- `test/host.test.mjs` runs the real host half against a fake `ctx` and a local HTTP server standing in for Feishu: 46 checks covering CRUD, persistence, same-origin fencing, webhook signing, app messages, scheduled catch-up and de-duplication, and corrupt-file recovery.
-- `test/client.test.mjs` renders the real browser half with React 18 server rendering: 54 checks covering slot registration, the context-menu contribution, the panel, settings and add-session views, icons, theme tokens and page metrics.
+- `test/host.test.mjs` runs the plugin code that executes inside the DSH process against a fake `ctx` and a local HTTP server standing in for Feishu: 46 checks covering the memo create, read, update and delete paths, saving to disk, request-origin checks, webhook signing, app messages, scheduled catch-up and de-duplication, and recovery from a corrupt data file.
+- `test/client.test.mjs` renders the real page components with React 18 server rendering: 54 checks covering the interface locations it registers into, the context-menu item, the panel, the settings and add-session views, icons, theme tokens and page sizes.
 
-Editing is live for a locally linked install: restart DSH to load host changes, or just reload the page when only `client.js` changed.
+Editing is live for a locally linked install: restart DSH to load changes to the DSH-process code, or just reload the page when only `client.js` changed.
 
 ## Limitations
 

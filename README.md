@@ -7,7 +7,7 @@
 
 ## 安装
 
-从 GitHub 装进当前 profile：
+从 GitHub 装进当前的 DSH 配置档（profile）：
 
 ```bash
 dsh plugin --profile desktop add github:sollor525/dsh-session-memo
@@ -16,7 +16,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 想固定版本就带上标签：
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.0"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.1"
 ```
 
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
@@ -72,24 +72,26 @@ dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.0"
 ## 数据与密钥
 
 - 备忘数据存在 `~/.dsh/memo/state.json`（`DSH_HOME` 改了就在对应目录下），可以直接备份。
-- 飞书密钥存在宿主凭据服务里，不出现在备忘文件，也不会回传给界面；界面上只显示是否已配置和地址末 4 位。
+- 飞书密钥存在 DSH 的凭据服务里（专门保管密钥的地方），不出现在备忘文件，也不会回传给页面；界面上只显示是否已配置和地址末 4 位。
 - profile 没有凭据服务时，密钥退回写进数据文件，设置页会提示这一点。
 
 ## 实现说明
 
-- 宿主半侧（`index.js`）：用 `webServer` 挂 `/api/dsh-memo/*` 路由读写 `~/.dsh/memo/state.json`；30 秒一次的定时器按本地时间判断是否该发提醒；飞书请求带 15 秒超时；数据文件损坏时先改名留底再按空数据启动。
-- 浏览器半侧（`client.js`）：手写的 lazy-CJS 模块，注册 `sidebar.panellist`（图标）、`main`（面板）、`sidebar.workspaces.session.row.action`（行按钮）、`sidebar.session.row.trailing`（行内标记）、`contextMenu.icon` 与 `contextMenus`（右键菜单）、`shell.overlay`（结果提示）。
-- 界面只用 `--dsw-alias-*` 主题变量配色，深浅色跟随宿主；文案走宿主语言服务，内置中文与英文。
+插件分两部分：一部分跑在 DSH 进程里，负责存数据、发飞书、看时间；另一部分跑在浏览器页面里，负责界面。
+
+- 跑在 DSH 进程里的部分（`index.js`）：用 `webServer` 注册 `/api/dsh-memo/*` 这组接口，读写 `~/.dsh/memo/state.json`；每 30 秒检查一次是否该发提醒（按本机时间判断）；请求飞书时最多等 15 秒；数据文件损坏时先改名留底，再按空数据启动。
+- 跑在页面里的部分（`client.js`）：按 DSH 页面插件的加载格式（`window.__ModuleLoader__.load`）手写的普通 JavaScript 模块，把界面挂到 DSH 预留的几处位置：`sidebar.panellist`（左侧栏图标）、`main`（主区域面板）、`sidebar.workspaces.session.row.action`（会话行按钮）、`sidebar.session.row.trailing`（会话行标记）、`contextMenu.icon` 与 `contextMenus`（右键菜单）、`shell.overlay`（页面底部提示）。
+- 界面配色只用 `--dsw-alias-*` 这组主题变量，浅色和深色跟随 DSH 的设置；文字走 DSH 的多语言服务，内置中文与英文。
 
 ## 开发与测试
 
 ```bash
 pnpm install     # 只有测试需要 react / react-dom
-pnpm test        # 先跑宿主半侧功能验证，再跑浏览器半侧渲染验证
+pnpm test        # 先验证 DSH 进程里的部分，再验证页面里的部分
 ```
 
-- `test/host.test.mjs`：用假的 `ctx` 直接跑真实宿主代码，配一个本地 HTTP 服务冒充飞书，覆盖增删改查、落盘、同源校验、群机器人签名、应用私信、定时补发与去重、坏文件留底等 46 项。
-- `test/client.test.mjs`：用 React 18 服务端渲染跑真实浏览器半侧代码，覆盖槽位注册参数、右键菜单贡献、面板/设置页/添加页/图标渲染、主题变量与页面规格等 54 项。
+- `test/host.test.mjs`：用假的 `ctx` 直接跑 DSH 进程里的真实代码，再起一个本地 HTTP 服务冒充飞书，覆盖备忘的增删改查、写入磁盘、来源校验、群机器人签名、应用私信、定时补发与去重、坏文件留底等 46 项。
+- `test/client.test.mjs`：用 React 18 把页面里的真实组件渲染成 HTML，检查各处界面位置的注册参数、右键菜单项、面板/设置页/添加页/图标，以及主题变量与页面尺寸，共 54 项。
 
 修改后不需要重新安装：本地目录安装是软链接，重启 DSH 即加载新代码；只改 `client.js` 时刷新页面即可。
 
@@ -98,7 +100,7 @@ pnpm test        # 先跑宿主半侧功能验证，再跑浏览器半侧渲染�
 - 备忘面板是全局的，不属于某一条会话，切换会话不会丢失。
 - 删除备忘只删记录，不动会话本身；删除工作区或归档会话后，备忘里的标题会显示为「会话已不在列表中」。
 - 提醒消息只是普通文本，不带跳转链接；回到 DSH 在面板里点会话名即可打开。
-- 从面板点开会话时，主区域要从面板切回对话，对话会重新挂载一次，比在左侧栏直接点会话行略慢。
+- 从面板点开会话时，主区域要从面板切回对话，对话会重新加载一次，比在左侧栏直接点会话行略慢。
 
 ## 许可证
 

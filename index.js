@@ -1,14 +1,14 @@
 /**
- * dsh-session-memo 的宿主半侧。
+ * dsh-session-memo 跑在 DSH 进程里的部分。
  *
  * 职责只有三件：
  *   1. 把会话备忘存在一个 JSON 文件里（默认 ~/.dsh/memo/state.json），
- *      浏览器半侧通过 /api/dsh-memo/* 读写它。
+ *      页面里的部分通过 /api/dsh-memo/* 读写它。
  *   2. 按设置的星期与时刻，把未完成的备忘整理成一条飞书消息发出去。
- *   3. 飞书凭证（群机器人地址、签名密钥、应用密钥）存在宿主的凭据服务里，
- *      不落到备忘文件，也不回传给浏览器（只回传是否已配置的掩码）。
+ *   3. 飞书凭证（群机器人地址、签名密钥、应用密钥）存在 DSH 的凭据服务里，
+ *      不写进备忘文件，也不回传给页面（只回传是否已配置）。
  *
- * 浏览器半侧只负责展示与操作，所有写入都走这里，因此两个窗口看到的是同一份数据。
+ * 页面里的部分只负责显示和操作，所有修改都经过这里，所以两个窗口看到的是同一份数据。
  */
 
 import { createHmac } from 'node:crypto'
@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path'
 
 export const name = 'dsh-session-memo'
 
-/** webServer 提供路由；connection 提供同源校验（挡住别的站点发来的请求）。 */
+/** webServer 用来注册接口地址；connection 用来确认请求确实来自本页面，而不是别的网站。 */
 export const inject = ['webServer', 'connection']
 
 const API_PREFIX = '/api/dsh-memo'
@@ -30,7 +30,7 @@ const MAX_BODY_BYTES = 256 * 1024
 const TICK_MS = 30_000
 const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
-/** 一项备忘允许保存的字段。sessions 之外的字段都由浏览器半侧在加入时快照下来。 */
+/** 一项备忘允许保存的字段。会话 id 之外的字段，都是加入备忘时由页面一并记下来的。 */
 const ITEM_FIELDS = ['note', 'done', 'dueDate', 'sessionTitle', 'workspaceTitle', 'workspacePath', 'remote']
 
 function defaultSettings() {
@@ -207,14 +207,14 @@ function sortedPending(items) {
     })
 }
 
-/** 组装飞书消息正文。只使用宿主手里的快照，不唤醒任何会话。 */
+/** 拼出飞书消息正文。只用 DSH 进程里已有的数据，不会去唤醒任何会话。 */
 function buildDigest(items, settings, now) {
   const pending = sortedPending(items)
   const clock = clockText(now)
   if (pending.length === 0) {
     return `【会话备忘】${clock} 检查：没有未完成的备忘。`
   }
-  const lines = [`【会话备忘】${clock} 共 ${pending.length} 条未完成，挑一条推进：`, '']
+  const lines = [`【会话备忘】${clock} 共 ${pending.length} 条未完成，挑一条接着做：`, '']
   pending.forEach((item, index) => {
     const where = item.workspaceTitle !== '' ? item.workspaceTitle : (item.remote ? '远程工作区' : '未记录工作区')
     const remoteTag = item.remote ? '（远程）' : ''
@@ -508,7 +508,7 @@ export function apply(ctx) {
    * 发一次提醒。
    * @param {'scheduled' | 'manual'} mode 定时触发还是手动触发。
    * 手动发送不写「今天已发」，否则会悄悄吞掉当天的定时提醒；
-   * 定时发送失败时按 1/5/15 分钟退避重试，四次都失败才放弃当天。
+   * 定时发送失败时依次等 1、5、15 分钟再试，四次都失败才放弃当天。
    */
   async function runReminder(mode) {
     const reason = mode === 'scheduled' ? '定时提醒' : '手动发送'
@@ -550,7 +550,7 @@ export function apply(ctx) {
     return state.runtime.lastResult
   }
 
-  /** 每 30 秒看一眼：今天是不是提醒日、到点没有、今天发过没有、是否在退避等待。当天错过会在启动后补发。 */
+  /** 每 30 秒看一眼：今天是否提醒日、是否到点、今天发过没有、是否还在等下一次重试。当天错过会在启动后补发。 */
   async function tick() {
     if (!state.settings.reminderEnabled) return
     const now = new Date()

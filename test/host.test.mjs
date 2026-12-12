@@ -1,4 +1,4 @@
-// 宿主半侧的功能验证：用假的 ctx 直接跑真实插件代码，配一个本地 HTTP 回声服务冒充飞书。
+// 验证跑在 DSH 进程里的那部分插件：用假的 ctx 直接跑真实代码，并起一个本地 HTTP 服务冒充飞书。
 import { createServer } from 'node:http'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -118,7 +118,7 @@ reply = await callRoute(routes, 'items.add', {
 })
 check('加入备忘成功', reply.status === 200 && reply.body.state.items.length === 1, reply.body.error)
 const itemId = reply.body.state.items[0].id
-check('会话快照写入', reply.body.state.items[0].sessionTitle === '重构登录流程')
+check('加入时记下的会话信息会保存', reply.body.state.items[0].sessionTitle === '重构登录流程')
 
 reply = await callRoute(routes, 'items.add', {
   sessionId: 'sess-2',
@@ -146,7 +146,7 @@ check('通道切换为群机器人', reply.body.state.settings.feishu.channel ==
 
 reply = await callRoute(routes, 'secrets.update', { secrets: { webhookUrl: `${origin}/open-apis/bot/v2/hook/abcd1234` } })
 check('机器人地址进凭据服务', reply.body.ok && credentials.record?.kind === 'grant' && credentials.record.payload.webhookUrl.endsWith('abcd1234'))
-check('界面只拿到掩码', reply.body.state.secrets.hasWebhookUrl === true && reply.body.state.secrets.webhookTail === '1234')
+check('界面只拿到末 4 位', reply.body.state.secrets.hasWebhookUrl === true && reply.body.state.secrets.webhookTail === '1234')
 check('界面拿不到明文地址', JSON.stringify(reply.body).includes('/open-apis/bot/v2/hook/') === false)
 
 echo.requests.length = 0
@@ -214,7 +214,7 @@ echo.requests.length = 0
 const stateBeforeReset = await callRoute(routes, 'state')
 check('全部完成时待办数为 0', stateBeforeReset.body.state.items.filter(item => item.done).length >= 1)
 
-// 同源校验
+// 来源校验
 fence = { reason: 'cross-origin' }
 reply = await callRoute(routes, 'state')
 check('跨站请求被拒绝', reply.status === 403, reply.body)
@@ -235,7 +235,7 @@ reply = await callRoute(routes, 'items.remove', { id: itemId })
 check('删除备忘只删记录', reply.body.ok === true && reply.body.state.items.every(item => item.id !== itemId))
 
 const disk = JSON.parse(await readFile(join(home, 'memo', 'state.json'), 'utf8'))
-check('数据文件落盘', Array.isArray(disk.items) && disk.items.length === 1, disk.items.length)
+check('数据写入磁盘', Array.isArray(disk.items) && disk.items.length === 1, disk.items.length)
 check('数据文件里没有密钥', JSON.stringify(disk.secrets) === '{}' || disk.secrets === undefined, disk.secrets)
 check('数据文件里没有机器人地址', JSON.stringify(disk).includes('hook/abcd1234') === false)
 
@@ -249,7 +249,7 @@ echo.reply = null
 await callRoute(routes, 'secrets.update', { secrets: { webhookUrl: '', webhookSecret: '', appSecret: '' } })
 check('清空密钥调用删除', credentials.deleted === true && credentials.record === undefined, { deleted: credentials.deleted })
 
-// 同源校验的另一种接口：只有 admit 时按 admission 判定
+// 来源校验的另一种接口：只有 admit 时按它的结果判定
 fakeCtx.connection = { admit: () => ({ rejection: 403 }) }
 reply = await callRoute(routes, 'state')
 check('admit 拒绝时也挡住', reply.status === 403, reply.status)

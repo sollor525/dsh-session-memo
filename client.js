@@ -1,12 +1,12 @@
-﻿/**
- * dsh-session-memo 的浏览器半侧。
+/**
+ * dsh-session-memo 在浏览器页面里运行的部分。
  *
  * 三处界面：
  *   1. 左侧栏的「会话备忘」图标（sidebar.panellist），点开是主区域里的备忘面板（main）。
  *   2. 会话行悬停时出现的书签按钮（sidebar.workspaces.session.row.action），一键加入或移出。
  *   3. 会话行的「...」菜单里同一动作（sidebar.workspaces.session.menu.item），触屏也能用。
  *
- * 数据都来自宿主 /api/dsh-memo/*，这里只负责展示与操作。
+ * 数据都来自 DSH 进程里的 /api/dsh-memo/*，这里只负责显示和操作。
  * 会话标题、所属工作区这些每次都用浏览器里现成的会话列表算，避免存下来的旧标题过时。
  */
 window.__ModuleLoader__.load({
@@ -200,8 +200,8 @@ window.__ModuleLoader__.load({
       'onlyPending': '没有待办时不发送',
       'weekdays': '提醒日',
       'time': '提醒时间',
-      'feishuTitle': '飞书通道',
-      'feishuDesc': '两种任选其一：群自定义机器人地址最省事；自建应用私信需要 App ID 与 App Secret。密钥保存在宿主的凭据里，不回显。',
+      'feishuTitle': '飞书通知方式',
+      'feishuDesc': '两种任选其一：群自定义机器人地址最省事；自建应用私信需要 App ID 与 App Secret。密钥保存在 DSH 的凭据服务里，界面上不会显示原文。',
       'channel': '发送方式',
       'channel.none': '不发送',
       'channel.webhook': '群自定义机器人',
@@ -236,7 +236,7 @@ window.__ModuleLoader__.load({
       'truncated': '只列出最近 {shown} 条，输入关键字缩小范围',
       'noSessions': '当前还没有任何会话',
       'loadingList': '会话列表载入中…',
-      'credentialsFile': '当前 profile 没有凭据服务，密钥会保存到数据文件里，请自行注意文件权限。',
+      'credentialsFile': '当前 DSH 配置档没有可用的密钥保管服务，密钥会保存到数据文件里，请注意文件权限。',
     }
     const EN = {
       'title': 'Session memos',
@@ -286,8 +286,8 @@ window.__ModuleLoader__.load({
       'onlyPending': 'Skip when nothing is open',
       'weekdays': 'Days',
       'time': 'Time',
-      'feishuTitle': 'Feishu channel',
-      'feishuDesc': 'Pick one: a group custom-bot webhook is simplest; an app DM needs App ID and App Secret. Secrets live in the host credential store and are never shown again.',
+      'feishuTitle': 'Feishu delivery',
+      'feishuDesc': 'Pick one: a group custom-bot webhook is simplest; an app DM needs App ID and App Secret. Secrets live in DSH\'s credential store and are never shown again.',
       'channel': 'Channel',
       'channel.none': 'Off',
       'channel.webhook': 'Group bot webhook',
@@ -322,7 +322,7 @@ window.__ModuleLoader__.load({
       'truncated': 'Showing the latest {shown} sessions; type a keyword to narrow it down',
       'noSessions': 'There are no sessions yet',
       'loadingList': 'Loading sessions…',
-      'credentialsFile': 'This profile has no credential service, so secrets are stored in the data file. Mind the file permissions.',
+      'credentialsFile': 'This DSH profile has no secret store available, so secrets are saved in the data file. Mind the file permissions.',
     }
 
     let translate = (key, params) => format(ZH[key] ?? key, params)
@@ -331,8 +331,8 @@ window.__ModuleLoader__.load({
       return template.replace(/\{(\w+)\}/g, (whole, key) => (params[key] === undefined ? whole : String(params[key])))
     }
 
-    // ─── 数据仓库 ──────────────────────────────────────────────────────
-    /** 浏览器里的服务句柄，由 apply 填入；组件通过它们读会话列表与导航。 */
+    // ─── 数据存取 ──────────────────────────────────────────────────────
+    /** 从 DSH 拿到的几个服务，由 apply 填入；组件用它们读会话列表和打开会话。 */
     const services = { sessions: undefined, workspaces: undefined, uiWorkspace: undefined, contextMenus: undefined }
 
     const store = {
@@ -348,7 +348,7 @@ window.__ModuleLoader__.load({
         navigatingTo: '',
         toast: null,
       },
-      /** 上一次应用的数据指纹：没变就不通知订阅者，省掉整列表重渲染。 */
+      /** 上一次应用的数据内容：内容没变就不通知订阅者，省掉整列表重绘。 */
       appliedSignature: '',
       listeners: new Set(),
       getSnapshot() {
@@ -379,7 +379,7 @@ window.__ModuleLoader__.load({
       return useObservable(store)
     }
 
-    /** 兼容没有 useSyncExternalStore 的 React 版本；第三个参数让服务端渲染也能取到快照。 */
+    /** 兼容没有 useSyncExternalStore 的 React 版本；第三个参数让服务端渲染时也能取到当前数据。 */
     function useObservable(source) {
       if (typeof React.useSyncExternalStore === 'function') {
         return React.useSyncExternalStore(
@@ -466,9 +466,9 @@ window.__ModuleLoader__.load({
 
     /**
      * 用浏览器里现成的会话列表与工作区列表算出一条备忘的当前信息。
-     * 存下来的只是加入时的快照，会话改名后这里会显示新名字。
+     * 存下来的只是加入备忘时记下的信息，会话改名后这里会显示新名字。
      */
-    /** 会话到工作区的索引，跟着工作区快照对象缓存：每个会话都扫一遍工作区太贵。 */
+    /** 会话到工作区的对应表，跟着工作区列表一起缓存：每个会话都扫一遍工作区太费时。 */
     let workspaceIndex = { source: undefined, bySession: new Map() }
 
     function workspaceIndexOf(sessionId) {
@@ -584,7 +584,7 @@ window.__ModuleLoader__.load({
           notify(translate('openFailed', { message: String(error && error.message ? error.message : error) }), true)
           return
         }
-        // 正常情况下主区域已经切走；3 秒后兜底放开，避免极端情况下一直不刷新。
+        // 正常情况下主区域已经切走；3 秒后自动解除，避免极端情况下一直不刷新。
         window.setTimeout(() => {
           navigationPending = false
           store.set({ navigatingTo: '' })
@@ -625,7 +625,7 @@ window.__ModuleLoader__.load({
     }
 
     // ─── 图标 ──────────────────────────────────────────────────────────
-    // 统一用 24 格线框画，形状占满约 20 格，和宿主的线性图标视觉大小一致。
+    // 统一按 24×24 的画布描边，图形占满约 20×20，和 DSH 自带的线条图标看起来一样大。
     function BookmarkGlyph({ size, filled }) {
       return React.createElement('svg', {
         width: size,
@@ -643,7 +643,7 @@ window.__ModuleLoader__.load({
       }), filled ? null : React.createElement('path', { d: 'M9 9.2h6M9 12.6h4' }))
     }
 
-    /** 左侧栏的全局面板图标：尺寸交给宿主，颜色跟随行文字。 */
+    /** 左侧栏的全局面板图标：尺寸由 DSH 传入，颜色跟随所在行的文字。 */
     function MemoIcon(props) {
       return React.createElement(BookmarkGlyph, { size: props?.size ?? 16, filled: false })
     }
@@ -687,7 +687,7 @@ window.__ModuleLoader__.load({
             setBusy(false)
           }
         },
-        // 与宿主会话行上的按钮同尺寸：24×24、-4px 外边距、14px 图标。
+        // 与 DSH 自带的会话行按钮同尺寸：24×24、-4px 外边距、14px 图标。
         style: {
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           width: 24, height: 24, margin: -4, padding: 0, borderRadius: 4, cursor: 'pointer',
@@ -698,7 +698,7 @@ window.__ModuleLoader__.load({
       }, React.createElement(BookmarkGlyph, { size: 14, filled: memorized }))
     }
 
-    /** 会话菜单里的图标：宿主会把这块统一定成 14×14。 */
+    /** 会话菜单里的图标：DSH 会把这块统一设为 14×14。 */
     function ContextMenuIcon() {
       return React.createElement(BookmarkGlyph, { size: 14, filled: false })
     }
@@ -973,7 +973,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** 有改动还没保存时，先落盘再发消息，免得用旧配置测出误导性的结果。 */
+      /** 有改动还没保存时，先写入磁盘再发消息，免得用旧配置发出误导的结果。 */
       const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
         || Object.values(secretDraft).some(value => value !== '')
 
@@ -1368,7 +1368,7 @@ window.__ModuleLoader__.load({
           id: 'session-memo-toast',
         }, MemoToast))
 
-        // 会话右键菜单走宿主自己的菜单入口：字体、行高、图标尺寸、悬停态都由宿主统一，
+        // 会话右键菜单用 DSH 自己的菜单入口：字体、行高、图标尺寸、鼠标悬停效果都由 DSH 统一，
         // 不再自己画一行，避免和「重命名」「归档」这些内置项长得不一样。
         const disposeMenuIcon = ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
           name: 'contextMenu.icon',
@@ -1418,7 +1418,7 @@ window.__ModuleLoader__.load({
             id: 'toggle',
             label: memorized ? translate('removeFromMemo') : translate('addToMemo'),
             icon: { key: MENU_ICON_KEY },
-            // 菜单里的动作失败由宿主弹提示，这里把失败原因抛出去，别静默吞掉。
+            // 菜单里的动作失败时由 DSH 弹出提示，这里要把失败原因抛出去，不要默默吞掉。
             failureLabel: translate('menuFailed'),
             run: async () => {
               const ok = memorized ? await removeSession(sessionId) : await addSession(sessionId)

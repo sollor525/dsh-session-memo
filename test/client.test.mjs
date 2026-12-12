@@ -1,4 +1,4 @@
-﻿// 浏览器半侧的验证：用真的 React 18 做服务端渲染，确认注册项与各界面都能正常出结构。
+// 验证跑在页面里的那部分插件：用真的 React 18 把组件渲染成 HTML，确认各处界面都能正常生成。
 import { renderToString } from 'react-dom/server'
 import { createElement } from 'react'
 
@@ -140,7 +140,7 @@ check('注册了会话行按钮', byName.get('sidebar.workspaces.session.row.act
 check('注册了右键菜单图标', byName.get('contextMenu.icon')?.options.key === 'session-memo.bookmark')
 check('注册了会话行标记', byName.get('sidebar.session.row.trailing') !== undefined)
 check('注册了全局状态提示', byName.get('shell.overlay')?.options.id === 'session-memo-toast')
-check('向六个槽位注入', injections.length === 6 && injections.includes('contextMenu.icon') && injections.includes('shell.overlay') && injections.includes('sidebar.panellist'), injections)
+check('向六个界面挂载点注入', injections.length === 6 && injections.includes('contextMenu.icon') && injections.includes('shell.overlay') && injections.includes('sidebar.panellist'), injections)
 check('启动时拉了一次状态', fetchCalls.some(call => call.url.endsWith('/state')), fetchCalls)
 
 const contribution = contextMenuContributions[0]
@@ -165,7 +165,7 @@ function render(element) {
 
 const iconRender = render(createElement(exported.MemoIcon, { size: 18, active: true }))
 check('图标能渲染', iconRender.error === undefined && iconRender.html.includes('<svg'), iconRender.error)
-check('图标按宿主要求的尺寸画满', iconRender.html.includes('width="18"') && iconRender.html.includes('height="18"') && iconRender.html.includes('viewBox="0 0 24 24"'), iconRender.html.slice(0, 200))
+check('图标按 DSH 要求的尺寸画满', iconRender.html.includes('width="18"') && iconRender.html.includes('height="18"') && iconRender.html.includes('viewBox="0 0 24 24"'), iconRender.html.slice(0, 200))
 check('图标颜色跟随文字', iconRender.html.includes('stroke="currentColor"'), iconRender.html.slice(0, 200))
 
 const menuIcon = render(createElement(byName.get('contextMenu.icon').component))
@@ -175,7 +175,7 @@ const panel = render(createElement(exported.MemoPanel))
 const html = panel.html ?? ''
 check('面板能渲染', panel.error === undefined, panel.error?.split('\n').slice(0, 4).join(' | '))
 check('面板标题与统计', html.includes('会话备忘') && html.includes('共 3 条') && html.includes('待办 2 条'), html.slice(0, 300))
-check('显示会话当前标题而不是旧快照', html.includes('重构登录流程（已改名）'))
+check('显示会话当前标题而不是旧记录', html.includes('重构登录流程（已改名）'))
 check('显示备注内容', html.includes('把回调地址改完再测一次'))
 check('目标日期与到期提示', html.includes('2026-12-15') && (html.includes('已过期') || html.includes('还有')))
 check('远程工作区带标签', html.includes('远程') && html.includes('api-server'))
@@ -189,7 +189,7 @@ check('重复渲染不报错', notReady.error === undefined, notReady.error)
 
 const rowOn = render(createElement(exported.MemoRowAction, { sessionId: 'sess-1', displayTitle: '重构登录流程' }))
 check('已加入的会话显示为按下状态', rowOn.error === undefined && rowOn.html.includes('aria-pressed="true"'), rowOn.error)
-check('行按钮尺寸与宿主一致', rowOn.html.includes('width:24px') && rowOn.html.includes('height:24px') && rowOn.html.includes('margin:-4px'), rowOn.html.slice(0, 400))
+check('行按钮尺寸与 DSH 自带按钮一致', rowOn.html.includes('width:24px') && rowOn.html.includes('height:24px') && rowOn.html.includes('margin:-4px'), rowOn.html.slice(0, 400))
 check('行按钮提示是删除备忘', rowOn.html.includes('删除备忘'), rowOn.html.slice(0, 200))
 const rowOff = render(createElement(exported.MemoRowAction, { sessionId: 'sess-3', displayTitle: '另一个待办会话' }))
 check('未加入的会话显示为未按下', rowOff.error === undefined && rowOff.html.includes('aria-pressed="false"'), rowOff.error)
@@ -220,7 +220,7 @@ const settingsHtml = settingsView.html ?? ''
 check('设置页能渲染', settingsView.error === undefined, settingsView.error?.split('\n').slice(0, 4).join(' | '))
 check('设置页有工作日与时间', settingsHtml.includes('提醒日') && settingsHtml.includes('周一') && settingsHtml.includes('type="time"'))
 check('设置页有飞书通道选择', settingsHtml.includes('群自定义机器人') && settingsHtml.includes('自建应用私信'))
-check('已保存的密钥只显示掩码', settingsHtml.includes('已保存') && settingsHtml.includes('open-apis/bot') === false && settingsHtml.includes('abcd1234') === false)
+check('已保存的密钥只显示末 4 位', settingsHtml.includes('已保存') && settingsHtml.includes('open-apis/bot') === false && settingsHtml.includes('abcd1234') === false)
 check('设置页显示下次与上次提醒', settingsHtml.includes('下次提醒') && settingsHtml.includes('上次发送'))
 
 // 添加会话页
@@ -235,7 +235,7 @@ check('样式表只注入一次', created.filter(element => element.id === 'dsh-
 const cssText = created[0]?.textContent ?? ''
 check('样式只通过主题变量取色', (cssText.match(/var\(--dsw-alias-/g) ?? []).length >= 25 && cssText.includes('!important') === false && cssText.includes('url(') === false)
 check('样式里没有写错的警告色变量', cssText.includes('state-warning-primary') === false && cssText.includes('bg-fill-1') === false)
-check('页面按宿主一级页面规格排版', cssText.includes('max-width: 960px') && cssText.includes('font-size: 20px') && cssText.includes('padding: 28px 0 16px'))
+check('页面按 DSH 一级页面规格排版', cssText.includes('max-width: 960px') && cssText.includes('font-size: 20px') && cssText.includes('padding: 28px 0 16px'))
 
 // 空列表状态：引导文案与就地按钮
 const filled = exported.store.getSnapshot()
