@@ -13,6 +13,12 @@
 dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 ```
 
+想固定版本就带上标签：
+
+```bash
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.0"
+```
+
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
 
 安装后在「插件」里能看到「会话备忘」这一项；重启 DSH（或刷新页面）后左侧栏出现书签图标。
