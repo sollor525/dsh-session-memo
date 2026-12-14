@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-memo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "会话备忘：把不同工作区（含远程工作区）里的会话记下来并写备注，按设定的工作日时间用飞书提醒你接着做。",
   "type": "module",
   "main": "index.js",

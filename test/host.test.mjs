@@ -158,6 +158,11 @@ const testText = testRequest?.body.content?.text ?? ''
 check('消息里带备忘标题', testText.includes('重构登录流程'), testText)
 check('消息里带备注', testText.includes('把回调地址改完再测一次'), testText)
 check('消息里带远程标记', testText.includes('远程'), testText)
+const digestLines = testText.split('\n')
+check('抬头下面是第一条', /^1\. /.test(digestLines[1] ?? ''), digestLines.slice(0, 3))
+check('条目编号连续', digestLines.filter(line => /^\d+\. /.test(line)).length === 2, digestLines)
+check('条目之间没有空行', digestLines.filter(line => line === '').length === 1, digestLines)
+console.log('\n--- 飞书消息样例 ---\n' + testText + '\n--- 样例结束 ---\n')
 
 // 签名密钥
 await callRoute(routes, 'secrets.update', { secrets: { webhookSecret: 'sign-secret' } })

@@ -207,14 +207,17 @@ function sortedPending(items) {
     })
 }
 
-/** 拼出飞书消息正文。只用 DSH 进程里已有的数据，不会去唤醒任何会话。 */
+/**
+ * 拼出飞书消息正文。只用 DSH 进程里已有的数据，不会去唤醒任何会话。
+ * 排版保持紧凑：抬头紧跟条目，条目之间不留空行，只在末尾提示前空一行。
+ */
 function buildDigest(items, settings, now) {
   const pending = sortedPending(items)
   const clock = clockText(now)
   if (pending.length === 0) {
     return `【会话备忘】${clock} 检查：没有未完成的备忘。`
   }
-  const lines = [`【会话备忘】${clock} 共 ${pending.length} 条未完成，挑一条接着做：`, '']
+  const lines = [`【会话备忘】${clock} 共 ${pending.length} 条未完成，挑一条接着做：`]
   pending.forEach((item, index) => {
     const where = item.workspaceTitle !== '' ? item.workspaceTitle : (item.remote ? '远程工作区' : '未记录工作区')
     const remoteTag = item.remote ? '（远程）' : ''
@@ -228,9 +231,8 @@ function buildDigest(items, settings, now) {
       const when = days === 0 ? '就是今天' : days > 0 ? `还有 ${days} 天` : `已过期 ${-days} 天`
       lines.push(`   目标日期：${item.dueDate}（${when}）`)
     }
-    lines.push('')
   })
-  lines.push('在 DSH 左侧栏点「会话备忘」图标可以打开面板，点会话名即可回到那个对话。')
+  lines.push('', '在 DSH 左侧栏点「会话备忘」图标可以打开面板，点会话名即可回到那个对话。')
   return lines.join('\n')
 }
 

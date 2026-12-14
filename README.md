@@ -16,7 +16,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 想固定版本就带上标签：
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.1"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.2"
 ```
 
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
