@@ -1,4 +1,4 @@
-# 会话备忘（dsh-session-memo）
+# 会话备忘（Session Memos）
 
 [English](README.en.md)
 
@@ -16,7 +16,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 想固定版本就带上标签：
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.3"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.0"
 ```
 
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
@@ -68,6 +68,15 @@ dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.3"
 - DSH 没开着的那天不会补发；如果当天晚些才启动，启动后会补发一次，同一天不会重复发。
 - 发送失败会按 1、5、15 分钟各重试一次，四次都失败才放弃当天；失败原因显示在设置页。
 - 「立即发送一次」随时手动触发，不会占用当天的定时提醒名额。
+
+## 版本与更新
+
+面板的「提醒设置」页底部有「版本与更新」一节：显示当前版本，点「检查更新」会去 GitHub 仓库查最新标签，结果显示「已是最新版本」或「发现新版本 vX.Y.Z」；有新版本时可以「打开发布页」或「复制升级命令」。
+
+DSH 插件管理器自带的「检查更新」只对从 npm 安装的插件生效。本插件发布在 GitHub 上（npm 上同名的包属于另一位作者），所以版本检查由插件自己完成：查的是 `sollor525/dsh-session-memo` 的标签。
+
+- 从 GitHub 安装的：执行复制出的命令，然后重启 DSH。
+- 本地目录（软链接）安装的：在源码目录 `git pull`，然后重启 DSH。
 
 ## 数据与密钥
 

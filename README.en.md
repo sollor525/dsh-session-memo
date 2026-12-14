@@ -1,4 +1,4 @@
-# Session memos (dsh-session-memo)
+# Session memos
 
 [中文](README.md)
 
@@ -15,7 +15,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 Pin a release when you want a fixed version:
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.3"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.0"
 ```
 
 For a `dsh web` deployment, replace `desktop` with that profile name. You can also install it from a local directory through **Plugins** > **Add plugin** in the DSH UI.
@@ -67,6 +67,15 @@ Save, then click "Send a test message" to see the outcome, including the failure
 - A day when DSH is not running is skipped; a missed same-day reminder is sent once after the next start, and never twice in one day.
 - Failed sends retry after 1, 5 and 15 minutes, then give up for that day; the reason is shown in settings.
 - "Send one now" triggers the same message manually and does not consume that day's scheduled slot.
+
+## Version and updates
+
+The settings view ends with a **Version and updates** section: it shows the current version, and **Check for updates** asks the GitHub repository for its latest tag and reports **Up to date** or **Version X.Y.Z is available**. When a newer version exists you can open the release page or copy the upgrade command.
+
+DSH's own update check only covers plugins installed from npm. This plugin ships on GitHub (the package with the same name on npm belongs to another author), so the plugin checks `sollor525/dsh-session-memo` tags itself.
+
+- Installed from GitHub: run the copied command, then restart DSH.
+- Installed from a local directory (linked): run `git pull` in the source directory, then restart DSH.
 
 ## Data and secrets
 

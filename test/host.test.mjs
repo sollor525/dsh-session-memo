@@ -52,13 +52,18 @@ async function callRoute(routes, method, body) {
   return { status: res.status, body: json }
 }
 
-const echo = { requests: [], reply: null }
+const echo = { requests: [], reply: null, tags: [] }
 const server = createServer((req, res) => {
   let raw = ''
   req.on('data', (chunk) => { raw += chunk })
   req.on('end', () => {
     const record = { url: req.url, method: req.method, headers: req.headers, body: raw === '' ? undefined : JSON.parse(raw) }
     echo.requests.push(record)
+    if (typeof record.url === 'string' && record.url.startsWith('/repos/')) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(echo.tags))
+      return
+    }
     const payload = echo.reply === null
       ? { code: 0, msg: 'ok', data: { message_id: 'om_test' }, tenant_access_token: 't-test', expire: 7200 }
       : echo.reply(record)
@@ -72,6 +77,7 @@ const origin = `http://127.0.0.1:${port}`
 
 const home = await mkdtemp(join(tmpdir(), 'dsh-memo-test-'))
 process.env.DSH_HOME = home
+process.env.DSH_SESSION_MEMO_UPDATE_API = origin
 
 const routes = []
 const effects = []
@@ -222,6 +228,24 @@ await callRoute(routes, 'state')
 echo.requests.length = 0
 const stateBeforeReset = await callRoute(routes, 'state')
 check('全部完成时待办数为 0', stateBeforeReset.body.state.items.filter(item => item.done).length >= 1)
+
+// 检查更新：标签比当前版本旧与更新两种情况
+{
+  const declared = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
+  echo.tags = [{ name: 'v0.1.0' }, { name: 'v0.1.1' }]
+  let checked = await callRoute(routes, 'update.check')
+  check('标签比当前旧时算最新', checked.body.result.updateAvailable === false && checked.body.result.latest === '0.1.1', checked.body.result)
+  echo.tags = [{ name: 'v0.1.0' }, { name: 'v9.9.9' }, { name: 'nightly' }]
+  checked = await callRoute(routes, 'update.check')
+  check('发现新版本', checked.body.result.updateAvailable === true && checked.body.result.latest === '9.9.9', checked.body.result)
+  check('新版本带发布页地址', String(checked.body.result.url).endsWith('/tag/v9.9.9'), checked.body.result.url)
+  const saved = await callRoute(routes, 'state')
+  check('检查结果写进状态', saved.body.state.runtime.updateCheck.latest === '9.9.9', saved.body.state.runtime.updateCheck)
+  echo.tags = []
+  checked = await callRoute(routes, 'update.check')
+  check('没有标签时报错', checked.body.result.error !== '', checked.body.result)
+  check('当前版本参与比较', checked.body.result.current === declared, checked.body.result.current)
+}
 
 // 来源校验
 fence = { reason: 'cross-origin' }

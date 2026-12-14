@@ -58,6 +58,9 @@ const panelState = {
     lastSentDate: '', lastSentAt: now - 600_000, lastResult: { ok: true, message: '定时提醒：已发送（群机器人）', at: now - 600_000 },
     nextAt: now + 3_600_000, now, weekday: 5, dataFile: 'C:/Users/alan/.dsh/memo/state.json', credentialsService: 'credentials',
     pluginVersion: '0.1.2',
+    profileName: 'desktop',
+    updateRepo: 'sollor525/dsh-session-memo',
+    updateCheck: null,
   },
   secrets: { hasWebhookUrl: true, hasWebhookSecret: false, hasAppSecret: false, webhookTail: '1234', appId: '' },
 }
@@ -175,7 +178,7 @@ check('菜单图标能渲染', menuIcon.error === undefined && menuIcon.html.inc
 const panel = render(createElement(exported.MemoPanel))
 const html = panel.html ?? ''
 check('面板能渲染', panel.error === undefined, panel.error?.split('\n').slice(0, 4).join(' | '))
-check('面板标题与统计', html.includes('会话备忘') && html.includes('共 3 条') && html.includes('待办 2 条'), html.slice(0, 300))
+check('面板标题与统计', html.includes('会话备忘（Session Memos）') && html.includes('共 3 条') && html.includes('待办 2 条'), html.slice(0, 300))
 check('显示会话当前标题而不是旧记录', html.includes('重构登录流程（已改名）'))
 check('显示备注内容', html.includes('把回调地址改完再测一次'))
 check('目标日期与到期提示', html.includes('2026-12-15') && (html.includes('已过期') || html.includes('还有')))
@@ -223,7 +226,17 @@ check('设置页有工作日与时间', settingsHtml.includes('提醒日') && se
 check('设置页有飞书通道选择', settingsHtml.includes('群自定义机器人') && settingsHtml.includes('自建应用私信'))
 check('已保存的密钥只显示末 4 位', settingsHtml.includes('已保存') && settingsHtml.includes('open-apis/bot') === false && settingsHtml.includes('abcd1234') === false)
 check('设置页显示下次与上次提醒', settingsHtml.includes('下次提醒') && settingsHtml.includes('上次发送'))
-check('设置页显示插件版本', settingsHtml.includes('插件版本') && settingsHtml.includes('0.1.2'))
+check('设置页有版本与更新一节', settingsHtml.includes('版本与更新') && settingsHtml.includes('当前版本') && settingsHtml.includes('0.1.2'))
+check('没检查过时如实显示', settingsHtml.includes('还没检查过') && settingsHtml.includes('检查更新'))
+
+// 有新版本时的样子
+exported.store.applyState({ ...panelState, runtime: { ...panelState.runtime, updateCheck: { checkedAt: now, current: '0.1.2', latest: '9.9.9', updateAvailable: true, url: 'https://github.com/sollor525/dsh-session-memo/releases/tag/v9.9.9', error: '' } } })
+const updatedSettings = render(createElement(exported.SettingsView, { onBack: () => {} }))
+const updatedHtml = updatedSettings.html ?? ''
+check('显示发现新版本', updatedSettings.error === undefined && updatedHtml.includes('发现新版本 9.9.9'), updatedSettings.error)
+check('提供发布页与升级命令', updatedHtml.includes('打开发布页') && updatedHtml.includes('复制升级命令'))
+check('升级命令对应安装来源', updatedHtml.includes('dsh plugin --profile desktop add github:sollor525/dsh-session-memo#v9.9.9'), updatedHtml.slice(0, 200))
+exported.store.applyState(panelState)
 
 // 添加会话页
 const addView = render(createElement(exported.AddSessionView, { onBack: () => {} }))

@@ -40,6 +40,26 @@ function readPluginVersion() {
   }
 }
 
+/** 插件发布在 GitHub 上，检查更新就查这个仓库的标签。 */
+const UPDATE_REPO = 'sollor525/dsh-session-memo'
+/** 检查更新用的接口地址；测试或内网镜像可以改这个环境变量。 */
+const UPDATE_API_BASE = (process.env.DSH_SESSION_MEMO_UPDATE_API ?? 'https://api.github.com').replace(/\/+$/, '')
+/** 只把 v1.2.3 或 1.2.3 这样的标签当版本。 */
+const VERSION_TAG = /^v?(\d+)\.(\d+)\.(\d+)$/
+
+function parseVersion(value) {
+  const match = VERSION_TAG.exec(String(value ?? '').trim())
+  return match === null ? null : [Number(match[1]), Number(match[2]), Number(match[3])]
+}
+
+/** 逐段比较 x.y.z：返回 -1、0、1。 */
+function compareVersions(left, right) {
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] !== right[index]) return left[index] < right[index] ? -1 : 1
+  }
+  return 0
+}
+
 /** 一项备忘允许保存的字段。会话 id 之外的字段，都是加入备忘时由页面一并记下来的。 */
 const ITEM_FIELDS = ['note', 'done', 'dueDate', 'sessionTitle', 'workspaceTitle', 'workspacePath', 'remote']
 
@@ -68,7 +88,7 @@ function defaultState() {
     version: DATA_VERSION,
     items: [],
     settings: defaultSettings(),
-    runtime: { lastSentDate: '', lastSentAt: 0, lastResult: null, retryCount: 0, nextAttemptAt: 0 },
+    runtime: { lastSentDate: '', lastSentAt: 0, lastResult: null, retryCount: 0, nextAttemptAt: 0, updateCheck: null },
     /** 仅在凭据服务不可用时，才把密钥放在这里。 */
     secrets: {},
   }
@@ -162,6 +182,16 @@ function normalizeState(raw) {
         : null,
       retryCount: Number(runtime.retryCount) || 0,
       nextAttemptAt: Number(runtime.nextAttemptAt) || 0,
+      updateCheck: runtime.updateCheck !== null && typeof runtime.updateCheck === 'object'
+        ? {
+          checkedAt: Number(runtime.updateCheck.checkedAt) || 0,
+          current: text(runtime.updateCheck.current),
+          latest: text(runtime.updateCheck.latest),
+          updateAvailable: Boolean(runtime.updateCheck.updateAvailable),
+          url: text(runtime.updateCheck.url),
+          error: text(runtime.updateCheck.error),
+        }
+        : null,
     },
     secrets: raw.secrets !== null && typeof raw.secrets === 'object' ? { ...raw.secrets } : {},
   }
@@ -422,6 +452,9 @@ export function apply(ctx) {
         dataFile: file,
         credentialsService: credentialsService() !== undefined ? 'credentials' : 'file',
         pluginVersion,
+        profileName: process.env.DSH_PROFILE ?? '',
+        updateRepo: UPDATE_REPO,
+        updateCheck: state.runtime.updateCheck,
       },
       secrets: {
         hasWebhookUrl: stored.webhookUrl !== '',
@@ -431,6 +464,50 @@ export function apply(ctx) {
         appId: state.settings.feishu.appId,
       },
       loadFailed,
+    }
+  }
+
+  /**
+   * 去 GitHub 查这个仓库的最新标签，和当前版本比一比。
+   * 只查标签，不下载任何东西；失败时把原因原样带回去，界面照实显示。
+   */
+  async function checkUpdate() {
+    const current = pluginVersion === '' ? '0.0.0' : pluginVersion
+    const checkedAt = Date.now()
+    const base = { checkedAt, current, latest: '', updateAvailable: false, url: '', error: '' }
+    const currentParts = parseVersion(current)
+    if (currentParts === null) {
+      return { ...base, error: `当前版本号 ${current} 不是 x.y.z 格式，没法比较` }
+    }
+    let response
+    try {
+      response = await fetch(`${UPDATE_API_BASE}/repos/${UPDATE_REPO}/tags?per_page=30`, {
+        headers: { accept: 'application/vnd.github+json', 'user-agent': 'dsh-session-memo' },
+        signal: timeoutSignal(),
+      })
+    } catch (error) {
+      return { ...base, error: `连不上 GitHub：${error && error.message ? error.message : error}` }
+    }
+    if (!response.ok) {
+      const reason = response.status === 403
+        ? 'GitHub 返回 403，查询太频繁了，过一会儿再试'
+        : `GitHub 返回 ${response.status}`
+      return { ...base, error: reason }
+    }
+    const listed = await response.json().catch(() => null)
+    const versions = Array.isArray(listed)
+      ? listed.map(entry => parseVersion(entry !== null && typeof entry === 'object' ? entry.name : undefined)).filter(Boolean)
+      : []
+    if (versions.length === 0) {
+      return { ...base, error: '仓库里还没有版本标签' }
+    }
+    const latestParts = versions.reduce((best, parts) => (compareVersions(parts, best) > 0 ? parts : best))
+    const latest = latestParts.join('.')
+    return {
+      ...base,
+      latest,
+      updateAvailable: compareVersions(latestParts, currentParts) > 0,
+      url: `https://github.com/${UPDATE_REPO}/releases/tag/v${latest}`,
     }
   }
 
@@ -678,6 +755,12 @@ export function apply(ctx) {
     },
     async 'send-now'() {
       const result = await runReminder('manual')
+      return { result, state: await publicState() }
+    },
+    async 'update.check'() {
+      const result = await checkUpdate()
+      state.runtime.updateCheck = result
+      await persist()
       return { result, state: await publicState() }
     },
   }

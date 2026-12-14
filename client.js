@@ -153,7 +153,7 @@ window.__ModuleLoader__.load({
 
     // ─── 文案 ──────────────────────────────────────────────────────────
     const ZH = {
-      'title': '会话备忘',
+      'title': '会话备忘（Session Memos）',
       'subtitle': '共 {total} 条 · 待办 {pending} 条',
       'add': '添加会话',
       'addToMemo': '添加到备忘',
@@ -226,6 +226,21 @@ window.__ModuleLoader__.load({
       'nextSend': '下次提醒：{time}',
       'remindOff': '定时提醒已关闭',
       'dataFile': '数据文件：{path}',
+      'versionTitle': '版本与更新',
+      'versionDesc': 'DSH 自带的「检查更新」只对从 npm 安装的插件生效；本插件在 GitHub 上发布，所以在这里查最新版本。',
+      'versionLabel': '当前版本',
+      'checkNow': '检查更新',
+      'checkingNow': '检查中…',
+      'upToDate': '已是最新版本',
+      'hasUpdate': '发现新版本 {version}',
+      'checkFailed': '检查失败：{message}',
+      'lastChecked': '上次检查：{time}',
+      'neverChecked': '还没检查过',
+      'openRelease': '打开发布页',
+      'copyUpgrade': '复制升级命令',
+      'upgradeCopied': '升级命令已复制',
+      'upgradeHint': '要升级就执行下面这条命令，然后重启 DSH：',
+      'devInstallHint': '本机是本地目录（软链接）安装，更新请在源码目录 git pull 后重启 DSH。',
       'pluginVersion': '插件版本：{version}',
       'savedOk': '已保存',
       'openFailed': '打开会话失败：{message}',
@@ -313,6 +328,21 @@ window.__ModuleLoader__.load({
       'nextSend': 'Next reminder: {time}',
       'remindOff': 'Scheduled reminder is off',
       'dataFile': 'Data file: {path}',
+      'versionTitle': 'Version and updates',
+      'versionDesc': "DSH's built-in update check only covers plugins installed from npm; this plugin ships on GitHub, so the latest version is checked here.",
+      'versionLabel': 'Current version',
+      'checkNow': 'Check for updates',
+      'checkingNow': 'Checking…',
+      'upToDate': 'Up to date',
+      'hasUpdate': 'Version {version} is available',
+      'checkFailed': 'Check failed: {message}',
+      'lastChecked': 'last checked {time}',
+      'neverChecked': 'Not checked yet',
+      'openRelease': 'Open release page',
+      'copyUpgrade': 'Copy upgrade command',
+      'upgradeCopied': 'Upgrade command copied',
+      'upgradeHint': 'To upgrade, run this command and restart DSH:',
+      'devInstallHint': 'This machine has a local directory (linked) install; run git pull in the source directory and restart DSH.',
       'pluginVersion': 'Plugin version: {version}',
       'savedOk': 'Saved',
       'openFailed': 'Could not open the session: {message}',
@@ -370,7 +400,9 @@ window.__ModuleLoader__.load({
         const settings = state.settings ?? store.snapshot.settings
         const runtime = state.runtime ?? store.snapshot.runtime
         const secrets = state.secrets ?? store.snapshot.secrets
-        const signature = JSON.stringify([items, settings, secrets, runtime?.lastResult ?? null])
+        // 时间戳每次都会变，比较内容时跳过它们，其余运行时字段（检查更新结果等）要参与比较。
+        const runtimeKey = runtime === null ? null : { ...runtime, now: 0, nextAt: 0 }
+        const signature = JSON.stringify([items, settings, secrets, runtimeKey])
         if (signature === store.appliedSignature && store.snapshot.ready) return
         store.appliedSignature = signature
         store.set({ ready: true, items, settings, runtime, secrets })
@@ -935,7 +967,9 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useState(settings)
       const [secretDraft, setSecretDraft] = useState({ webhookUrl: '', webhookSecret: '', appSecret: '' })
       const [busy, setBusy] = useState('')
+      const [checking, setChecking] = useState(false)
       const initialized = useRef(false)
+      const autoChecked = useRef(false)
 
       // 只在第一次拿到设置时填一次草稿：面板每 20 秒会刷新一次，
       // 每次都覆盖的话，正在改的字段会被悄悄改回去。
@@ -945,6 +979,15 @@ window.__ModuleLoader__.load({
         initialized.current = true
         setDraft(settings)
       }, [settings])
+
+      // 第一次打开设置页且还没查过时，自动查一次，省得用户还要多点一下。
+      useEffect(() => {
+        if (autoChecked.current || runtime === null) return
+        autoChecked.current = true
+        if (runtime.updateCheck !== null && runtime.updateCheck !== undefined) return
+        setChecking(true)
+        void call('update.check').catch(() => {}).finally(() => { setChecking(false) })
+      }, [runtime])
 
       if (draft === null) {
         return React.createElement('div', { className: 'dsm-empty' }, translate('loading'))
@@ -1007,6 +1050,53 @@ window.__ModuleLoader__.load({
       }, translate(`weekday.${day}`)))
 
       const channel = draft.feishu?.channel ?? 'none'
+
+      const check = runtime?.updateCheck ?? null
+      const repo = runtime?.updateRepo ?? ''
+      const latest = check !== null && check.latest !== '' ? check.latest : ''
+      const upgradeCommand = repo !== '' && latest !== ''
+        ? `dsh plugin ${runtime?.profileName ? `--profile ${runtime.profileName} ` : ''}add github:${repo}#v${latest}`
+        : ''
+      const checkStatus = checking
+        ? { text: translate('checkingNow'), bad: false }
+        : check === null
+          ? { text: translate('neverChecked'), bad: false }
+          : check.error !== ''
+            ? { text: translate('checkFailed', { message: check.error }), bad: true }
+            : {
+              text: `${check.updateAvailable ? translate('hasUpdate', { version: check.latest }) : translate('upToDate')} · ${translate('lastChecked', { time: dateText(check.checkedAt) })}`,
+              bad: false,
+            }
+
+      const runUpdateCheck = async () => {
+        setChecking(true)
+        try {
+          const payload = await call('update.check')
+          const result = payload.result
+          if (result !== undefined && result.error !== '') notify(translate('checkFailed', { message: result.error }), true)
+          else if (result !== undefined && result.updateAvailable) notify(translate('hasUpdate', { version: result.latest }))
+          else notify(translate('upToDate'))
+        } catch (error) {
+          notify(String(error && error.message ? error.message : error), true)
+        } finally {
+          setChecking(false)
+        }
+      }
+
+      const openReleasePage = () => {
+        const url = check === null ? '' : check.url
+        if (url !== '') window.open(url, '_blank', 'noopener')
+      }
+
+      const copyUpgradeCommand = async () => {
+        if (upgradeCommand === '') return
+        try {
+          await navigator.clipboard.writeText(upgradeCommand)
+          notify(translate('upgradeCopied'))
+        } catch (error) {
+          notify(String(error && error.message ? error.message : error), true)
+        }
+      }
 
       return React.createElement('div', null, [
         React.createElement('div', { key: 'bar', style: { display: 'flex', gap: 8, marginBottom: 12 } }, [
@@ -1160,12 +1250,45 @@ window.__ModuleLoader__.load({
             disabled: busy !== '', onClick: () => { void runAction('send-now') },
           }, busy === 'send-now' ? translate('sending') : translate('sendNow')),
         ]),
+        React.createElement('section', { key: 'version', className: 'dsm-sec' }, [
+          React.createElement('h3', { key: 't', className: 'dsm-sec-title' }, translate('versionTitle')),
+          React.createElement('p', { key: 'd', className: 'dsm-sec-desc' }, translate('versionDesc')),
+          React.createElement('div', { key: 'now', className: 'dsm-field' }, [
+            React.createElement('span', { key: 'l', className: 'dsm-field-label' }, translate('versionLabel')),
+            React.createElement('span', { key: 'v', style: { fontSize: 13 } }, runtime?.pluginVersion ?? '—'),
+            React.createElement('span', {
+              key: 's',
+              className: checkStatus.bad ? 'dsm-status dsm-status-bad' : 'dsm-status',
+            }, checkStatus.text),
+          ]),
+          React.createElement('div', { key: 'actions', style: { display: 'flex', gap: 8, flexWrap: 'wrap' } }, [
+            React.createElement('button', {
+              key: 'check', type: 'button', className: 'dsm-btn dsm-btn-primary',
+              disabled: checking || busy !== '',
+              onClick: () => { void runUpdateCheck() },
+            }, checking ? translate('checkingNow') : translate('checkNow')),
+            check !== null && check.updateAvailable && check.url !== ''
+              ? React.createElement('button', {
+                key: 'release', type: 'button', className: 'dsm-btn',
+                onClick: openReleasePage,
+              }, translate('openRelease'))
+              : null,
+            upgradeCommand !== ''
+              ? React.createElement('button', {
+                key: 'copy', type: 'button', className: 'dsm-btn',
+                onClick: () => { void copyUpgradeCommand() },
+              }, translate('copyUpgrade'))
+              : null,
+          ]),
+          upgradeCommand === '' ? null : React.createElement('p', { key: 'cmd', className: 'dsm-hint' }, [
+            translate('upgradeHint'),
+            React.createElement('br', { key: 'br' }),
+            React.createElement('code', { key: 'code' }, upgradeCommand),
+          ]),
+          React.createElement('p', { key: 'dev', className: 'dsm-hint' }, translate('devInstallHint')),
+        ]),
         React.createElement('p', { key: 'file', className: 'dsm-hint' },
           translate('dataFile', { path: runtime?.dataFile ?? '' })),
-        runtime?.pluginVersion
-          ? React.createElement('p', { key: 'version', className: 'dsm-hint' },
-            translate('pluginVersion', { version: runtime.pluginVersion }))
-          : null,
         runtime?.credentialsService === 'file'
           ? React.createElement('p', { key: 'cred', className: 'dsm-hint' }, translate('credentialsFile'))
           : null,
