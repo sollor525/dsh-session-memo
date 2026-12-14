@@ -57,6 +57,7 @@ const panelState = {
   runtime: {
     lastSentDate: '', lastSentAt: now - 600_000, lastResult: { ok: true, message: '定时提醒：已发送（群机器人）', at: now - 600_000 },
     nextAt: now + 3_600_000, now, weekday: 5, dataFile: 'C:/Users/alan/.dsh/memo/state.json', credentialsService: 'credentials',
+    pluginVersion: '0.1.2',
   },
   secrets: { hasWebhookUrl: true, hasWebhookSecret: false, hasAppSecret: false, webhookTail: '1234', appId: '' },
 }
@@ -222,6 +223,7 @@ check('设置页有工作日与时间', settingsHtml.includes('提醒日') && se
 check('设置页有飞书通道选择', settingsHtml.includes('群自定义机器人') && settingsHtml.includes('自建应用私信'))
 check('已保存的密钥只显示末 4 位', settingsHtml.includes('已保存') && settingsHtml.includes('open-apis/bot') === false && settingsHtml.includes('abcd1234') === false)
 check('设置页显示下次与上次提醒', settingsHtml.includes('下次提醒') && settingsHtml.includes('上次发送'))
+check('设置页显示插件版本', settingsHtml.includes('插件版本') && settingsHtml.includes('0.1.2'))
 
 // 添加会话页
 const addView = render(createElement(exported.AddSessionView, { onBack: () => {} }))

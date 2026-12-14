@@ -12,6 +12,7 @@
  */
 
 import { createHmac } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -28,7 +29,16 @@ const SECRET_KEY = 'dsh-session-memo/feishu'
 const MAX_BODY_BYTES = 256 * 1024
 /** 定时检查间隔。选 30 秒：提醒按分钟设置，晚半分钟没有影响，频繁唤醒也无必要。 */
 const TICK_MS = 30_000
-const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/** 插件自己的版本号，显示在设置页里；读不到就不显示。 */
+function readPluginVersion() {
+  try {
+    const manifest = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+    return typeof manifest.version === 'string' ? manifest.version : ''
+  } catch {
+    return ''
+  }
+}
 
 /** 一项备忘允许保存的字段。会话 id 之外的字段，都是加入备忘时由页面一并记下来的。 */
 const ITEM_FIELDS = ['note', 'done', 'dueDate', 'sessionTitle', 'workspaceTitle', 'workspacePath', 'remote']
@@ -288,6 +298,7 @@ function sendJson(res, status, body) {
  */
 export function apply(ctx) {
   const file = dataFilePath()
+  const pluginVersion = readPluginVersion()
   /** 凭据服务在插件启动后也可能补挂，所以每次用的时候现查。 */
   const credentialsService = () => ctx.get('credentials')
   const log = {
@@ -410,6 +421,7 @@ export function apply(ctx) {
         weekday: now.getDay(),
         dataFile: file,
         credentialsService: credentialsService() !== undefined ? 'credentials' : 'file',
+        pluginVersion,
       },
       secrets: {
         hasWebhookUrl: stored.webhookUrl !== '',

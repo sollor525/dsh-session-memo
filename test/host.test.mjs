@@ -111,6 +111,10 @@ let reply = await callRoute(routes, 'state')
 check('初始状态为空列表', reply.status === 200 && reply.body.ok === true && reply.body.state.items.length === 0)
 check('默认按工作日 09:30', reply.body.state.settings.time === '09:30' && reply.body.state.settings.weekdays.join(',') === '1,2,3,4,5')
 check('密钥走凭据服务', reply.body.state.runtime.credentialsService === 'credentials')
+{
+  const declared = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
+  check('状态里带插件版本', reply.body.state.runtime.pluginVersion === declared, reply.body.state.runtime.pluginVersion)
+}
 
 reply = await callRoute(routes, 'items.add', {
   sessionId: 'sess-1',

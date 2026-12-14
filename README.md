@@ -16,7 +16,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 想固定版本就带上标签：
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.2"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.3"
 ```
 
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
@@ -71,7 +71,7 @@ dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.2"
 
 ## 数据与密钥
 
-- 备忘数据存在 `~/.dsh/memo/state.json`（`DSH_HOME` 改了就在对应目录下），可以直接备份。
+- 备忘数据存在 `~/.dsh/memo/state.json`（`DSH_HOME` 改了就在对应目录下），可以直接备份。面板的「提醒设置」页底部会显示插件版本和数据文件位置。
 - 飞书密钥存在 DSH 的凭据服务里（专门保管密钥的地方），不出现在备忘文件，也不会回传给页面；界面上只显示是否已配置和地址末 4 位。
 - profile 没有凭据服务时，密钥退回写进数据文件，设置页会提示这一点。
 

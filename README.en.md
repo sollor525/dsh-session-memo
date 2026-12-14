@@ -15,7 +15,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 Pin a release when you want a fixed version:
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.2"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.1.3"
 ```
 
 For a `dsh web` deployment, replace `desktop` with that profile name. You can also install it from a local directory through **Plugins** > **Add plugin** in the DSH UI.

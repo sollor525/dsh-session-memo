@@ -226,6 +226,7 @@ window.__ModuleLoader__.load({
       'nextSend': '下次提醒：{time}',
       'remindOff': '定时提醒已关闭',
       'dataFile': '数据文件：{path}',
+      'pluginVersion': '插件版本：{version}',
       'savedOk': '已保存',
       'openFailed': '打开会话失败：{message}',
       'dueHint': '留空表示没有具体日期',
@@ -312,6 +313,7 @@ window.__ModuleLoader__.load({
       'nextSend': 'Next reminder: {time}',
       'remindOff': 'Scheduled reminder is off',
       'dataFile': 'Data file: {path}',
+      'pluginVersion': 'Plugin version: {version}',
       'savedOk': 'Saved',
       'openFailed': 'Could not open the session: {message}',
       'dueHint': 'Leave empty for no specific date',
@@ -1160,6 +1162,10 @@ window.__ModuleLoader__.load({
         ]),
         React.createElement('p', { key: 'file', className: 'dsm-hint' },
           translate('dataFile', { path: runtime?.dataFile ?? '' })),
+        runtime?.pluginVersion
+          ? React.createElement('p', { key: 'version', className: 'dsm-hint' },
+            translate('pluginVersion', { version: runtime.pluginVersion }))
+          : null,
         runtime?.credentialsService === 'file'
           ? React.createElement('p', { key: 'cred', className: 'dsm-hint' }, translate('credentialsFile'))
           : null,
