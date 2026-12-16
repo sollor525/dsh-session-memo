@@ -16,7 +16,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 想固定版本就带上标签：
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.0"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.1"
 ```
 
 `dsh web` 部署把 `desktop` 换成对应的 profile 名。也可以在 DSH 的「插件」页面点「添加插件」，选择本地目录安装。
@@ -106,6 +106,7 @@ pnpm test        # 先验证 DSH 进程里的部分，再验证页面里的部�
 
 ## 限制
 
+- 适配 DSH 0.2.2 与 0.3.x（0.3.0-rc.2 实测）。
 - 备忘面板是全局的，不属于某一条会话，切换会话不会丢失。
 - 删除备忘只删记录，不动会话本身；删除工作区或归档会话后，备忘里的标题会显示为「会话已不在列表中」。
 - 提醒消息只是普通文本，不带跳转链接；回到 DSH 在面板里点会话名即可打开。

@@ -15,7 +15,7 @@ dsh plugin --profile desktop add github:sollor525/dsh-session-memo
 Pin a release when you want a fixed version:
 
 ```bash
-dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.0"
+dsh plugin --profile desktop add "github:sollor525/dsh-session-memo#v0.2.1"
 ```
 
 For a `dsh web` deployment, replace `desktop` with that profile name. You can also install it from a local directory through **Plugins** > **Add plugin** in the DSH UI.
@@ -105,6 +105,7 @@ Editing is live for a locally linked install: restart DSH to load changes to the
 
 ## Limitations
 
+- Runs on DSH 0.3.x (verified on 0.3.0-rc.2) and 0.2.2.
 - The memo panel is global rather than per session, so switching sessions never loses it.
 - Deleting a memo removes only the record; the session is untouched. If its workspace is deleted or the session is archived, the title falls back to "Session is no longer listed".
 - Reminder messages are plain text without deep links; open DSH and click the session title in the panel instead.

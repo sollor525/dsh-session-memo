@@ -656,15 +656,14 @@ export function apply(ctx) {
 
   const fence = (req) => {
     const connection = ctx.connection
-    // 0.2.2 之后 requestRejection 被 admit 取代：谁都没有就拒绝，不能默认放行。
+    // 0.2.x 的 webServer 不过问登录，由插件自己挡掉别的站点发来的请求。
     if (connection !== undefined && typeof connection.requestRejection === 'function') {
       return connection.requestRejection(req) === undefined
     }
-    if (connection !== undefined && typeof connection.admit === 'function') {
-      const admission = connection.admit(req)
-      return admission !== null && typeof admission === 'object' && !('rejection' in admission)
-    }
-    return false
+    // 0.3 起 webServer 的路由默认要求已登录的浏览器连接（auth 默认 required），
+    // 进入这里之前已经校验过；这时再调 connection.admit 会去读插件上下文没注入的
+    // connection.authentication，直接抛错，所以交给服务端把关。
+    return true
   }
 
   /** 路由分发表：方法名对应 /api/dsh-memo/<方法>。 */

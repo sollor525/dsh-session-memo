@@ -282,13 +282,11 @@ echo.reply = null
 await callRoute(routes, 'secrets.update', { secrets: { webhookUrl: '', webhookSecret: '', appSecret: '' } })
 check('清空密钥调用删除', credentials.deleted === true && credentials.record === undefined, { deleted: credentials.deleted })
 
-// 来源校验的另一种接口：只有 admit 时按它的结果判定
-fakeCtx.connection = { admit: () => ({ rejection: 403 }) }
+// 0.3 起 webServer 在进入处理函数前就校验登录，插件不能再调 connection.admit：
+// 它会去读未注入的 connection.authentication 并抛错，请求会被服务端当成 400 拒掉。
+fakeCtx.connection = { admit: () => { throw new Error('cannot get property "connection.authentication" without inject') } }
 reply = await callRoute(routes, 'state')
-check('admit 拒绝时也挡住', reply.status === 403, reply.status)
-fakeCtx.connection = { admit: () => ({ peer: {} }) }
-reply = await callRoute(routes, 'state')
-check('admit 放行时正常响应', reply.status === 200, reply.status)
+check('0.3 环境不碰 admit，交给服务端鉴权', reply.status === 200, reply.status)
 fakeCtx.connection = { requestRejection: () => (fence === null ? undefined : fence) }
 
 // 坏数据文件要留底，不能被下一次写盘直接覆盖

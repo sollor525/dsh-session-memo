@@ -984,7 +984,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (autoChecked.current || runtime === null) return
         autoChecked.current = true
-        if (runtime.updateCheck !== null && runtime.updateCheck !== undefined) return
+        // 版本变过（比如刚更新完插件）就再查一次，别拿旧版本的检查结果充数。
+        if (runtime.updateCheck !== null && runtime.updateCheck !== undefined && runtime.updateCheck.current === runtime.pluginVersion) return
         setChecking(true)
         void call('update.check').catch(() => {}).finally(() => { setChecking(false) })
       }, [runtime])
